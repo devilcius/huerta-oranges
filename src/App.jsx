@@ -5,6 +5,7 @@ import NewBuyerPage from "./pages/NewBuyerPage";
 import SummaryPage from "./pages/SummaryPage";
 import ImportCsvPage from "./pages/ImportCsvPage";
 import ExpensesPage from "./pages/ExpensesPage";
+import { bagPricesEuros } from "./pricing.config.js";
 
 function TopLink({ to, children }) {
   return (
@@ -42,7 +43,7 @@ export default function App() {
                   Naranjas de la huerta
                 </h1>
                 <p className="mt-1 text-sm text-slate-600">
-                  Bolsas: 10 (€16) · 20 (€30)
+                  Bolsas: 10 (€{bagPricesEuros[10]}) · 20 (€{bagPricesEuros[20]})
                 </p>
               </div>
             </div>

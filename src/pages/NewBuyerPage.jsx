@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBuyers } from "../state/useBuyers";
 import { buttonClass } from "../ui/ui";
+import { bagPricesEuros } from "../pricing.config.js";
 
 export default function NewBuyerPage() {
   const { addBuyer } = useBuyers();
@@ -36,7 +37,7 @@ export default function NewBuyerPage() {
       </div>
 
       <div style={{ display: "grid", gap: 6 }}>
-        <label>Bolsas de 10 (€16)</label>
+        <label>Bolsas de 10 (€{bagPricesEuros[10]})</label>
         <input
           type="number"
           min="0"
@@ -47,7 +48,7 @@ export default function NewBuyerPage() {
       </div>
 
       <div style={{ display: "grid", gap: 6 }}>
-        <label>Bolsas de 20 (€30)</label>
+        <label>Bolsas de 20 (€{bagPricesEuros[20]})</label>
         <input
           type="number"
           min="0"

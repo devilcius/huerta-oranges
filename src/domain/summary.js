@@ -1,3 +1,5 @@
+import { calculateOrderTotal } from "./pricing.js";
+
 export function computeSummary(buyers, expenses = []) {
   let totalKilos = 0;
   let totalPaid = 0;
@@ -15,7 +17,7 @@ export function computeSummary(buyers, expenses = []) {
     const bags20 = Number(buyer.bagsOfTwenty) || 0;
 
     const kilos = bags10 * 10 + bags20 * 20;
-    const euros = bags10 * 16 + bags20 * 30;
+    const euros = calculateOrderTotal(bags10, bags20);
 
     totalKilos += kilos;
     total10kgBags += bags10;

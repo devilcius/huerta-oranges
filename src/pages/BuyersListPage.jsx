@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { calculateOrderTotal } from "../domain/pricing.js";
 import { useBuyers } from "../state/useBuyers";
 import { buyersToCsv, downloadTextFile } from "../export/exportBuyersCsv";
 import { buttonClass, secondaryButtonClass } from "../ui/ui";
@@ -33,12 +34,6 @@ function Chip({ active, children, onClick }) {
     >
       {children}
     </button>
-  );
-}
-
-function eurosForBuyer(buyer) {
-  return (
-    (Number(buyer.bagsOfTen) || 0) * 16 + (Number(buyer.bagsOfTwenty) || 0) * 30
   );
 }
 
@@ -174,7 +169,7 @@ export default function BuyersListPage() {
           {/* Mobile: cards */}
           <div className="sm:hidden space-y-3">
             {visibleBuyers.map((buyer, index) => {
-              const total = eurosForBuyer(buyer);
+              const total = calculateOrderTotal(buyer.bagsOfTen, buyer.bagsOfTwenty);
 
               return (
                 <button
@@ -255,7 +250,7 @@ export default function BuyersListPage() {
             </div>
 
             {visibleBuyers.map((buyer) => {
-              const total = eurosForBuyer(buyer);
+              const total = calculateOrderTotal(buyer.bagsOfTen, buyer.bagsOfTwenty);
 
               return (
                 <button

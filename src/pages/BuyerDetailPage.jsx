@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { calculateOrderTotal } from "../domain/pricing.js";
+import { bagPricesEuros } from "../pricing.config.js";
 import { useBuyers } from "../state/useBuyers";
 import {
   buttonClass,
@@ -177,7 +179,7 @@ export default function BuyerDetailPage() {
     );
   }
 
-  const totalPrice = Number(bagsOfTen) * 16 + Number(bagsOfTwenty) * 30;
+  const totalPrice = calculateOrderTotal(bagsOfTen, bagsOfTwenty);
 
   async function saveEdits() {
     setIsSaving(true);
@@ -234,7 +236,7 @@ export default function BuyerDetailPage() {
             Bolsas de 10
           </div>
           <div className="mt-1 text-2xl font-semibold">{bagsOfTen}</div>
-          <div className="mt-1 text-sm text-slate-600">16 € cada una</div>
+          <div className="mt-1 text-sm text-slate-600">{bagPricesEuros[10]} € cada una</div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -242,7 +244,7 @@ export default function BuyerDetailPage() {
             Bolsas de 20
           </div>
           <div className="mt-1 text-2xl font-semibold">{bagsOfTwenty}</div>
-          <div className="mt-1 text-sm text-slate-600">30 € cada una</div>
+          <div className="mt-1 text-sm text-slate-600">{bagPricesEuros[20]} € cada una</div>
         </div>
 
         <div className="rounded-2xl border border-brand-200 bg-brand-500 p-4">
@@ -283,7 +285,7 @@ export default function BuyerDetailPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700">
-              Bolsas de 10 (16 €)
+              Bolsas de 10 ({bagPricesEuros[10]} €)
             </label>
             <input
               type="number"
@@ -296,7 +298,7 @@ export default function BuyerDetailPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700">
-              Bolsas de 20 (30 €)
+              Bolsas de 20 ({bagPricesEuros[20]} €)
             </label>
             <input
               type="number"

@@ -12,8 +12,8 @@ The application is built with **React + Vite** and deployed on **Cloudflare Page
 * Buyers list with:
 
   * Buyer name
-  * Bags of 10 (€16 each)
-  * Bags of 20 (€30 each)
+  * 10 kg bags
+  * 20 kg bags
   * Picked status
   * Paid status
 * Buyer detail page with:
@@ -101,10 +101,7 @@ Each push to `main` triggers an automatic deployment.
 
 * No authentication or authorization is implemented.
 * The application is intended for small-scale, trusted usage.
-* All pricing logic is derived from bag counts:
-
-  * Bag of 10: €16
-  * Bag of 20: €30
+* Set bag prices in `src/pricing.config.js`. The app calculates totals for all orders using the configured prices.
 
 ---
 
