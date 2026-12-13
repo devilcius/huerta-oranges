@@ -7,37 +7,90 @@ function toIntegerOrZero(value) {
   return Math.max(0, Math.trunc(numberValue));
 }
 
-export function parseBuyersCsv(csvText) {
-  const lines = String(csvText ?? "")
-    .replace(/\r\n/g, "\n")
-    .replace(/\r/g, "\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+function readCsvRecords(text) {
+  const records = [];
+  let record = [];
+  let field = "";
+  let inQuotes = false;
 
-  if (lines.length === 0) return [];
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
 
-  const header = lines[0].split(";").map((h) => h.trim().toLowerCase());
-
-  const nameIndex = header.findIndex((h) => h.startsWith("nombre"));
-  const bags10Index = header.findIndex((h) => h.includes("bolsas de 10"));
-  const bags20Index = header.findIndex((h) => h.includes("bolsas de 20"));
-
-  if (nameIndex < 0 || bags10Index < 0 || bags20Index < 0) {
-    throw new Error("CSV headers not recognized. Expected: nombre; Nº DE BOLSAS DE 10; Nº DE BOLSAS DE 20");
+    if (inQuotes) {
+      if (character !== '"') {
+        field += character;
+      } else if (text[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else {
+        inQuotes = false;
+      }
+    } else if (character === '"' && field === "") {
+      inQuotes = true;
+    } else if (character === ";") {
+      record.push(field);
+      field = "";
+    } else if (character === "\n" || character === "\r") {
+      record.push(field);
+      records.push(record);
+      record = [];
+      field = "";
+      if (character === "\r" && text[index + 1] === "\n") index++;
+    } else {
+      field += character;
+    }
   }
 
-  const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const columns = lines[i].split(";");
+  if (inQuotes) throw new Error("El CSV contiene un campo con comillas sin cerrar.");
+  record.push(field);
+  records.push(record);
 
+  return records.filter((cells) => cells.length > 1 || cells[0].trim() !== "");
+}
+
+function isYes(value) {
+  const normalized = value?.trim().toUpperCase();
+  return normalized === "SI" || normalized === "S\u00cd";
+}
+
+function parsePaidMethod(value) {
+  const normalized = value?.trim().toUpperCase();
+  if (normalized === "BIZUM") return "bizum";
+  if (normalized === "EFECTIVO") return "cash";
+  return null;
+}
+
+export function parseBuyersCsv(csvText) {
+  const [headerRecord, ...records] = readCsvRecords(String(csvText ?? "").replace(/^\uFEFF/, ""));
+  if (!headerRecord) return [];
+
+  const header = headerRecord.map((cell) => cell.trim().toLowerCase());
+
+  const nameIndex = header.findIndex((h) => h.startsWith("nombre"));
+  const bags10Index = header.findIndex((h) => h === "bolsas_10" || h.includes("bolsas de 10"));
+  const bags20Index = header.findIndex((h) => h === "bolsas_20" || h.includes("bolsas de 20"));
+  const pickedIndex = header.indexOf("recogido");
+  const paidIndex = header.indexOf("pagado");
+  const methodIndex = header.indexOf("metodo_pago");
+
+  if (nameIndex < 0 || bags10Index < 0 || bags20Index < 0) {
+    throw new Error("Cabeceras CSV no reconocidas. Usa un CSV exportado o las columnas nombre, bolsas de 10 y bolsas de 20.");
+  }
+
+  const hasExportHeaders = header[bags10Index] === "bolsas_10" && header[bags20Index] === "bolsas_20";
+  const rows = [];
+  for (const columns of records) {
     const buyerName = String(columns[nameIndex] ?? "").trim();
-    if (!buyerName) continue;
+    if (!buyerName && !(hasExportHeaders && columns.some((cell) => cell.trim() !== ""))) continue;
+    const orangesPaid = isYes(columns[paidIndex]);
 
     rows.push({
       buyerName,
       bagsOfTen: toIntegerOrZero(columns[bags10Index]),
       bagsOfTwenty: toIntegerOrZero(columns[bags20Index]),
+      orangesPicked: isYes(columns[pickedIndex]),
+      orangesPaid,
+      paidMethod: orangesPaid ? parsePaidMethod(columns[methodIndex]) : null,
     });
   }
 

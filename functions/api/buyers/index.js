@@ -33,6 +33,12 @@ export async function onRequest(context) {
     const buyerName = String(body.buyerName ?? "").trim();
     const bagsOfTen = clampNonNegativeInteger(body.bagsOfTen);
     const bagsOfTwenty = clampNonNegativeInteger(body.bagsOfTwenty);
+    const orangesPicked = body.orangesPicked === true ? 1 : 0;
+    const orangesPaid = body.orangesPaid === true ? 1 : 0;
+    const paidMethod =
+      orangesPaid && (body.paidMethod === "bizum" || body.paidMethod === "cash")
+        ? body.paidMethod
+        : null;
 
     const id = crypto.randomUUID();
     const createdAtIso = new Date().toISOString();
@@ -40,10 +46,10 @@ export async function onRequest(context) {
     await env.DB.prepare(
       `
         INSERT INTO buyers (id, buyer_name, bags_of_ten, bags_of_twenty, oranges_picked, oranges_paid, paid_method, created_at_iso)
-        VALUES (?1, ?2, ?3, ?4, 0, 0, NULL, ?5)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
       `
     )
-      .bind(id, buyerName, bagsOfTen, bagsOfTwenty, createdAtIso)
+      .bind(id, buyerName, bagsOfTen, bagsOfTwenty, orangesPicked, orangesPaid, paidMethod, createdAtIso)
       .run();
 
     return json(
@@ -52,9 +58,9 @@ export async function onRequest(context) {
         buyerName,
         bagsOfTen,
         bagsOfTwenty,
-        orangesPicked: 0,
-        orangesPaid: 0,
-        paidMethod: null,
+        orangesPicked,
+        orangesPaid,
+        paidMethod,
         createdAtIso,
       },
       201

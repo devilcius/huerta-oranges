@@ -63,7 +63,7 @@ npx wrangler d1 migrations apply orange_sales --local
 ### Run locally with Pages + Functions
 
 ```bash
-npx wrangler pages dev --d1 DB -- npm run dev
+npx wrangler pages dev -- npm run dev
 ```
 
 The app will be available at:

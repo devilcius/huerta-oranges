@@ -37,13 +37,7 @@ export default function ImportCsvPage() {
       let createdCount = 0;
 
       for (const row of parsedRows) {
-        await createBuyer({
-          buyerName: row.buyerName,
-          bagsOfTen: row.bagsOfTen,
-          bagsOfTwenty: row.bagsOfTwenty,
-          orangesPicked: false,
-          orangesPaid: false,
-        });
+        await createBuyer(row);
         createdCount += 1;
       }
 
@@ -126,7 +120,7 @@ export default function ImportCsvPage() {
 
           <div className="px-4 py-3 flex items-center justify-between">
             <div className="text-xs text-slate-600">
-              Los compradores importados comenzarán con: recogido = false, pagado = false
+              Si el CSV no indica el estado, los compradores se importan como no recogidos y no pagados.
             </div>
             <button
               type="button"
