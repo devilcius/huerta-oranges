@@ -22,6 +22,7 @@ The application is built with **React + Vite** and deployed on **Cloudflare Page
   * Inline editing of name and bag quantities
   * Picked / Paid toggles
 * Create new buyers
+* Split an order across several free-text names, with separate pickup and payment tracking for each portion
 * Live filter by buyer name
 * Quick filters:
 

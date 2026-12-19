@@ -1,4 +1,4 @@
-import { calculateOrderTotal } from "./pricing.js";
+import { orderProgress } from "./orderProgress.js";
 
 export function computeSummary(buyers, expenses = []) {
   let totalKilos = 0;
@@ -17,23 +17,16 @@ export function computeSummary(buyers, expenses = []) {
     const bags20 = Number(buyer.bagsOfTwenty) || 0;
 
     const kilos = bags10 * 10 + bags20 * 20;
-    const euros = calculateOrderTotal(bags10, bags20);
 
     totalKilos += kilos;
     total10kgBags += bags10;
     total20kgBags += bags20;
 
-    if (buyer.orangesPaid) {
-      totalPaid += euros;
-
-      if (buyer.paidMethod === "bizum") {
-        totalPaidBizum += euros;
-      } else if (buyer.paidMethod === "cash") {
-        totalPaidCash += euros;
-      }
-    } else {
-      totalToBePaid += euros;
-    }
+    const progress = orderProgress(buyer);
+    totalPaid += progress.paid;
+    totalToBePaid += progress.unpaid;
+    totalPaidBizum += progress.paidBizum;
+    totalPaidCash += progress.paidCash;
   }
 
   for (const expense of expenses) {

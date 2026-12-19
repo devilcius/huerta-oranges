@@ -72,6 +72,7 @@ export function parseBuyersCsv(csvText) {
   const pickedIndex = header.indexOf("recogido");
   const paidIndex = header.indexOf("pagado");
   const methodIndex = header.indexOf("metodo_pago");
+  const portionsIndex = header.indexOf("partes");
 
   if (nameIndex < 0 || bags10Index < 0 || bags20Index < 0) {
     throw new Error("Cabeceras CSV no reconocidas. Usa un CSV exportado o las columnas nombre, bolsas de 10 y bolsas de 20.");
@@ -84,14 +85,23 @@ export function parseBuyersCsv(csvText) {
     if (!buyerName && !(hasExportHeaders && columns.some((cell) => cell.trim() !== ""))) continue;
     const orangesPaid = isYes(columns[paidIndex]);
 
-    rows.push({
+    const row = {
       buyerName,
       bagsOfTen: toIntegerOrZero(columns[bags10Index]),
       bagsOfTwenty: toIntegerOrZero(columns[bags20Index]),
       orangesPicked: isYes(columns[pickedIndex]),
       orangesPaid,
       paidMethod: orangesPaid ? parsePaidMethod(columns[methodIndex]) : null,
-    });
+    };
+    if (columns[portionsIndex]?.trim()) {
+      try {
+        row.portions = JSON.parse(columns[portionsIndex]);
+        if (!Array.isArray(row.portions) || row.portions.length < 2) throw new Error();
+      } catch {
+        throw new Error(`Las partes del pedido de "${buyerName}" no tienen un formato válido.`);
+      }
+    }
+    rows.push(row);
   }
 
   return rows;

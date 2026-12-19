@@ -1,3 +1,5 @@
+import { orderProgress } from "../domain/orderProgress.js";
+
 function escapeCsvCell(value) {
   const text = String(value ?? "");
   // CSV-safe even with semicolons/newlines/quotes
@@ -15,11 +17,14 @@ export function buyersToCsv(buyers) {
     "recogido",
     "pagado",
     "metodo_pago",
+    "partes",
   ];
 
   const rows = buyers.map((buyer) => {
+    const split = buyer.portions?.length > 0;
+    const progress = orderProgress(buyer);
     const metodo =
-      buyer.orangesPaid && buyer.paidMethod
+      !split && buyer.orangesPaid && buyer.paidMethod
         ? buyer.paidMethod === "bizum"
           ? "BIZUM"
           : "EFECTIVO"
@@ -29,9 +34,17 @@ export function buyersToCsv(buyers) {
       buyer.buyerName ?? "",
       Number(buyer.bagsOfTen ?? 0),
       Number(buyer.bagsOfTwenty ?? 0),
-      buyer.orangesPicked ? "SI" : "NO",
-      buyer.orangesPaid ? "SI" : "NO",
+      progress.allPicked ? "SI" : "NO",
+      progress.allPaid ? "SI" : "NO",
       metodo,
+      split ? JSON.stringify(buyer.portions.map((part) => ({
+        name: part.name,
+        bagsOfTen: part.bagsOfTen,
+        bagsOfTwenty: part.bagsOfTwenty,
+        orangesPicked: Boolean(part.orangesPicked),
+        orangesPaid: Boolean(part.orangesPaid),
+        paidMethod: part.paidMethod,
+      }))) : "",
     ].map(escapeCsvCell);
   });
 

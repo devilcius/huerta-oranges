@@ -1,3 +1,5 @@
+import { insertPortions, sumPortionBags, validatePortions } from "../../_shared/orderPortions.js";
+
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -15,7 +17,13 @@ export async function onRequest(context) {
         oranges_picked as orangesPicked,
         oranges_paid as orangesPaid,
         paid_method as paidMethod,
-        created_at_iso as createdAtIso
+        created_at_iso as createdAtIso,
+        (SELECT json_group_array(json_object(
+          'id', p.id, 'name', p.name,
+          'bagsOfTen', p.bags_of_ten, 'bagsOfTwenty', p.bags_of_twenty,
+          'orangesPicked', p.oranges_picked, 'orangesPaid', p.oranges_paid,
+          'paidMethod', p.paid_method
+        )) FROM order_portions p WHERE p.buyer_id = buyers.id) as portions
       FROM buyers
       WHERE (?1 = '' OR LOWER(buyer_name) LIKE '%' || LOWER(?1) || '%')
       ORDER BY created_at_iso DESC
@@ -24,7 +32,10 @@ export async function onRequest(context) {
       .bind(name)
       .all();
 
-    return json(results);
+    return json(results.map((buyer) => ({
+      ...buyer,
+      portions: JSON.parse(buyer.portions),
+    })));
   }
 
   if (request.method === "POST") {
@@ -33,6 +44,12 @@ export async function onRequest(context) {
     const buyerName = String(body.buyerName ?? "").trim();
     const bagsOfTen = clampNonNegativeInteger(body.bagsOfTen);
     const bagsOfTwenty = clampNonNegativeInteger(body.bagsOfTwenty);
+    const portions = body.portions === undefined ? [] : validatePortions(body.portions);
+    if (!portions || (portions.length > 0 &&
+      (sumPortionBags(portions, "bagsOfTen") !== bagsOfTen ||
+       sumPortionBags(portions, "bagsOfTwenty") !== bagsOfTwenty))) {
+      return json({ error: "Las partes deben coincidir con las bolsas del pedido." }, 400);
+    }
     const orangesPicked = body.orangesPicked === true ? 1 : 0;
     const orangesPaid = body.orangesPaid === true ? 1 : 0;
     const paidMethod =
@@ -43,14 +60,19 @@ export async function onRequest(context) {
     const id = crypto.randomUUID();
     const createdAtIso = new Date().toISOString();
 
-    await env.DB.prepare(
+    const insertBuyer = env.DB.prepare(
       `
         INSERT INTO buyers (id, buyer_name, bags_of_ten, bags_of_twenty, oranges_picked, oranges_paid, paid_method, created_at_iso)
         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
       `
     )
-      .bind(id, buyerName, bagsOfTen, bagsOfTwenty, orangesPicked, orangesPaid, paidMethod, createdAtIso)
-      .run();
+      .bind(id, buyerName, bagsOfTen, bagsOfTwenty, orangesPicked, orangesPaid, paidMethod, createdAtIso);
+
+    if (portions.length > 0) {
+      await env.DB.batch([insertBuyer, insertPortions(env.DB, id, portions)]);
+    } else {
+      await insertBuyer.run();
+    }
 
     return json(
       {
@@ -61,6 +83,7 @@ export async function onRequest(context) {
         orangesPicked,
         orangesPaid,
         paidMethod,
+        portions,
         createdAtIso,
       },
       201

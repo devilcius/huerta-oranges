@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { calculateOrderTotal } from "../domain/pricing.js";
+import { orderProgress } from "../domain/orderProgress.js";
 import { useBuyers } from "../state/useBuyers";
 import { buyersToCsv, downloadTextFile } from "../export/exportBuyersCsv";
 import { buttonClass, secondaryButtonClass } from "../ui/ui";
@@ -37,6 +38,16 @@ function Chip({ active, children, onClick }) {
   );
 }
 
+function statusLabels(buyer) {
+  const { allPicked, allPaid, pickedKilos, paid, unpaid } = buyer.progress;
+  const kilos = buyer.bagsOfTen * 10 + buyer.bagsOfTwenty * 20;
+  const split = buyer.portions?.length > 0;
+  return {
+    pickup: split ? `${pickedKilos}/${kilos} kg` : allPicked ? "Recogido" : "No recogido",
+    payment: split ? `${paid}/${paid + unpaid} €` : allPaid ? "Pagado" : "No pagado",
+  };
+}
+
 export default function BuyersListPage() {
   const [nameFilter, setNameFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // all | needs_picking | needs_payment
@@ -44,22 +55,20 @@ export default function BuyersListPage() {
   const { buyers, isLoading, loadError } = useBuyers({ nameFilter });
   const navigate = useNavigate();
 
+  const buyersWithProgress = useMemo(
+    () => buyers.map((buyer) => ({ ...buyer, progress: orderProgress(buyer) })),
+    [buyers]
+  );
   const visibleBuyers = useMemo(() => {
     if (statusFilter === "needs_picking")
-      return buyers.filter((b) => !b.orangesPicked);
+      return buyersWithProgress.filter((b) => !b.progress.allPicked);
     if (statusFilter === "needs_payment")
-      return buyers.filter((b) => !b.orangesPaid);
-    return buyers;
-  }, [buyers, statusFilter]);
+      return buyersWithProgress.filter((b) => !b.progress.allPaid);
+    return buyersWithProgress;
+  }, [buyersWithProgress, statusFilter]);
 
-  const countNeedsPicking = useMemo(
-    () => buyers.filter((b) => !b.orangesPicked).length,
-    [buyers]
-  );
-  const countNeedsPayment = useMemo(
-    () => buyers.filter((b) => !b.orangesPaid).length,
-    [buyers]
-  );
+  const countNeedsPicking = buyersWithProgress.filter((buyer) => !buyer.progress.allPicked).length;
+  const countNeedsPayment = buyersWithProgress.filter((buyer) => !buyer.progress.allPaid).length;
 
   return (
     <div className="space-y-4">
@@ -170,6 +179,7 @@ export default function BuyersListPage() {
           <div className="sm:hidden space-y-3">
             {visibleBuyers.map((buyer, index) => {
               const total = calculateOrderTotal(buyer.bagsOfTen, buyer.bagsOfTwenty);
+              const { pickup, payment } = statusLabels(buyer);
 
               return (
                 <button
@@ -223,14 +233,14 @@ export default function BuyersListPage() {
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     <StatusPill
-                      ok={buyer.orangesPicked}
-                      labelOk="Recogido"
-                      labelNo="No recogido"
+                      ok={buyer.progress.allPicked}
+                      labelOk={pickup}
+                      labelNo={pickup}
                     />
                     <StatusPill
-                      ok={buyer.orangesPaid}
-                      labelOk="Pagado"
-                      labelNo="No pagado"
+                      ok={buyer.progress.allPaid}
+                      labelOk={payment}
+                      labelNo={payment}
                     />
                   </div>
                 </button>
@@ -251,6 +261,7 @@ export default function BuyersListPage() {
 
             {visibleBuyers.map((buyer) => {
               const total = calculateOrderTotal(buyer.bagsOfTen, buyer.bagsOfTwenty);
+              const { pickup, payment } = statusLabels(buyer);
 
               return (
                 <button
@@ -275,17 +286,17 @@ export default function BuyersListPage() {
 
                   <div>
                     <StatusPill
-                      ok={buyer.orangesPicked}
-                      labelOk="Recogido"
-                      labelNo="No recogido"
+                      ok={buyer.progress.allPicked}
+                      labelOk={pickup}
+                      labelNo={pickup}
                     />
                   </div>
 
                   <div>
                     <StatusPill
-                      ok={buyer.orangesPaid}
-                      labelOk="Pagado"
-                      labelNo="No pagado"
+                      ok={buyer.progress.allPaid}
+                      labelOk={payment}
+                      labelNo={payment}
                     />
                   </div>
                 </button>

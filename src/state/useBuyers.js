@@ -63,6 +63,15 @@ export function useBuyers({ nameFilter } = {}) {
   }
 
   async function updateBuyer(buyerId, patch) {
+    if (patch.portions || patch.portionId) {
+      try {
+        await patchBuyer(buyerId, patch);
+      } finally {
+        await refresh();
+      }
+      return;
+    }
+
     // light optimistic update for snappy UX
     setBuyers((previous) =>
       previous.map((buyer) => (buyer.id === buyerId ? { ...buyer, ...patch } : buyer))
