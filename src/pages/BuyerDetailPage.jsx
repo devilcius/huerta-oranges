@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { calculateOrderTotal } from "../domain/pricing.js";
 import { bagPricesEuros } from "../pricing.config.js";
@@ -71,7 +71,7 @@ function ToggleSwitch({
 function SegmentedToggle({
   leftLabel,
   rightLabel,
-  value, // "left" | "right"
+  value,
   onChange,
   disabled = false,
   label,
@@ -145,13 +145,19 @@ export default function BuyerDetailPage() {
   const [bagsOfTen, setBagsOfTen] = useState(0);
   const [bagsOfTwenty, setBagsOfTwenty] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const paymentDialogRef = useRef(null);
+
+  const savedName = buyer?.buyerName ?? "";
+  const savedBagsOfTen = Number(buyer?.bagsOfTen ?? 0);
+  const savedBagsOfTwenty = Number(buyer?.bagsOfTwenty ?? 0);
 
   useEffect(() => {
-    if (!buyer) return;
-    setBuyerName(buyer.buyerName ?? "");
-    setBagsOfTen(Number(buyer.bagsOfTen ?? 0));
-    setBagsOfTwenty(Number(buyer.bagsOfTwenty ?? 0));
-  }, [buyer]);
+    setBuyerName(savedName);
+    setBagsOfTen(savedBagsOfTen);
+    setBagsOfTwenty(savedBagsOfTwenty);
+  }, [buyerId, savedName, savedBagsOfTen, savedBagsOfTwenty]);
 
   if (loadError) {
     return (
@@ -194,13 +200,34 @@ export default function BuyerDetailPage() {
     }
   }
 
+  async function savePayment(patch) {
+    setPaymentError("");
+    setIsSavingPayment(true);
+    try {
+      await updateBuyer(buyer.id, patch);
+    } catch {
+      setPaymentError("No se pudo guardar el cambio de pago. Inténtalo de nuevo.");
+    } finally {
+      setIsSavingPayment(false);
+    }
+  }
+
+  function choosePaymentMethod(paidMethod) {
+    paymentDialogRef.current.close();
+    void savePayment({ orangesPaid: true, paidMethod });
+  }
+
   const hasUnsavedChanges =
     buyerName !== (buyer.buyerName ?? "") ||
     Number(bagsOfTen) !== Number(buyer.bagsOfTen ?? 0) ||
     Number(bagsOfTwenty) !== Number(buyer.bagsOfTwenty ?? 0);
 
+  const paymentMethodLabel =
+    buyer.paidMethod === "cash" ? "Efectivo" :
+    buyer.paidMethod === "bizum" ? "Bizum" : "Método sin indicar";
   const paidMethodValue =
-    buyer.paidMethod === "cash" ? "left" : "right"; // left=Efectivo, right=Bizum
+    buyer.paidMethod === "cash" ? "left" :
+    buyer.paidMethod === "bizum" ? "right" : null;
 
   return (
     <div className="space-y-6">
@@ -216,9 +243,9 @@ export default function BuyerDetailPage() {
               labelNo="No recogido"
             />
             <StatusPill ok={buyer.orangesPaid} labelOk="Pagado" labelNo="No pagado" />
-            {buyer.orangesPaid && buyer.paidMethod ? (
+            {buyer.orangesPaid ? (
               <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border bg-brand-50 text-brand-700 border-brand-200">
-                {buyer.paidMethod === "bizum" ? "Bizum" : "Efectivo"}
+                {paymentMethodLabel}
               </span>
             ) : null}
           </div>
@@ -326,17 +353,15 @@ export default function BuyerDetailPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
             <ToggleSwitch
               checked={buyer.orangesPaid}
-              onChange={(nextValue) =>
-                updateBuyer(
-                  buyer.id,
-                  nextValue
-                    ? {
-                        orangesPaid: true,
-                        paidMethod: buyer.paidMethod ?? "bizum",
-                      }
-                    : { orangesPaid: false, paidMethod: null }
-                )
-              }
+              disabled={isSavingPayment}
+              onChange={(nextValue) => {
+                if (nextValue) {
+                  setPaymentError("");
+                  paymentDialogRef.current.showModal();
+                } else {
+                  void savePayment({ orangesPaid: false, paidMethod: null });
+                }
+              }}
               label="Naranjas pagadas"
               description="Marca si el pedido ya está pagado"
             />
@@ -351,13 +376,37 @@ export default function BuyerDetailPage() {
               leftLabel="Efectivo"
               rightLabel="Bizum"
               value={paidMethodValue}
-              disabled={!buyer.orangesPaid}
+              disabled={!buyer.orangesPaid || isSavingPayment}
               onChange={(next) =>
-                updateBuyer(buyer.id, {
+                savePayment({
                   paidMethod: next === "left" ? "cash" : "bizum",
                 })
               }
             />
+            {paymentError ? (
+              <p role="alert" className="text-sm text-rose-700">{paymentError}</p>
+            ) : null}
+
+            <dialog
+              ref={paymentDialogRef}
+              aria-labelledby="payment-dialog-title"
+              className="m-auto w-11/12 max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-lg backdrop:bg-slate-900/40"
+            >
+              <h3 id="payment-dialog-title" className="font-semibold">
+                Elige el método de pago
+              </h3>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button type="button" className={secondaryButtonClass} onClick={() => choosePaymentMethod("cash")}>
+                  Efectivo
+                </button>
+                <button type="button" className={secondaryButtonClass} onClick={() => choosePaymentMethod("bizum")}>
+                  Bizum
+                </button>
+              </div>
+              <button type="button" className={`${secondaryButtonClass} mt-4`} onClick={() => paymentDialogRef.current.close()}>
+                Cancelar
+              </button>
+            </dialog>
           </div>
         </div>
 

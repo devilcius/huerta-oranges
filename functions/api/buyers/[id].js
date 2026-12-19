@@ -13,7 +13,15 @@ export async function onRequest(context) {
     const patchPicked = body.orangesPicked != null ? (body.orangesPicked ? 1 : 0) : null;
     const patchPaid = body.orangesPaid != null ? (body.orangesPaid ? 1 : 0) : null;
 
-    const patchPaidMethod =  body.paidMethod != null ? normalizePaidMethod(body.paidMethod) : null;
+    const patchPaidMethod = normalizePaidMethod(body.paidMethod);
+
+    if (patchPaid === 1 && patchPaidMethod === null) {
+      return json({ error: "Elige Efectivo o Bizum para marcar el pedido como pagado." }, 400);
+    }
+
+    if (body.paidMethod != null && patchPaidMethod === null) {
+      return json({ error: "El método de pago debe ser Efectivo o Bizum." }, 400);
+    }
 
     await env.DB.prepare(
       `
@@ -23,7 +31,11 @@ export async function onRequest(context) {
         bags_of_twenty  = COALESCE(?4, bags_of_twenty),
         oranges_picked  = COALESCE(?5, oranges_picked),
         oranges_paid    = COALESCE(?6, oranges_paid),
-        paid_method     = COALESCE(?7, paid_method)
+        paid_method     = CASE
+          WHEN ?6 = 0 THEN NULL
+          WHEN COALESCE(?6, oranges_paid) = 1 THEN COALESCE(?7, paid_method)
+          ELSE paid_method
+        END
       WHERE id = ?1
       `
     )
@@ -77,10 +89,10 @@ function clampNonNegativeInteger(value) {
 }
 
 function normalizePaidMethod(value) {
-  const normalized = String(value).trim().toLowerCase();
+  const normalized = String(value ?? "").trim().toLowerCase();
   if (normalized === "cash") return "cash";
   if (normalized === "bizum") return "bizum";
-  
-  return null; // allow clearing / unknown
+
+  return null;
 }
 
